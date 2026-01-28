@@ -1,0 +1,69 @@
+# Secrets and API Keys - NEVER COMMIT
+secrets/*
+!secrets/.gitkeep
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cert
+*.env
+*.env.local
+*.env.*.local
+
+# SSL Certificates
+certs/*
+!certs/.gitkeep
+
+# Docker volumes and data
+docker/data/
+docker/volumes/
+*.log
+*.log.*
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Python (if we add Python scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Node.js (if we add Node scripts)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Project specific
+backups/
+*.sql.gz
+*.tar.gz

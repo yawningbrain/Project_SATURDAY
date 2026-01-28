@@ -1,0 +1,7 @@
+# This directory stores SSL certificates for local HTTPS
+# Certificates are generated using mkcert and excluded from git
+# 
+# Required files (generated during setup):
+# - ai.local.pem
+# - ai.local-key.pem
+# - rootCA.pem (for distribution to devices)
