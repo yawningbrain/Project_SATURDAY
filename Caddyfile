@@ -1,0 +1,31 @@
+# Project SATURDAY - Caddy reverse proxy
+# Requires certs in ./certs/ (generate with mkcert: ai.local, *.ai.local, localhost).
+# If certs are missing, Caddy will restart; you can still use the LiteLLM virtual key with URL http://litellm:4000 in Open WebUI.
+# Requires DNS: ai.local and subdomains resolve to this host (e.g. Pi-hole or /etc/hosts)
+
+{
+    local_certs
+}
+
+# Internal gateway: inject LiteLLM master key so Open WebUI can list models (it doesn't send Bearer for GET /v1/models).
+# Open WebUI uses OPENAI_API_BASE_URL=http://caddy:4001/v1. Requires LITELLM_MASTER_KEY in Caddy env.
+:4001 {
+    reverse_proxy litellm:4000 {
+        header_up Authorization "Bearer {env.LITELLM_MASTER_KEY}"
+    }
+}
+
+ai.local {
+    reverse_proxy open-webui:8080
+    tls /certs/ai.local.pem /certs/ai.local-key.pem
+}
+
+api.ai.local {
+    reverse_proxy litellm:4000
+    tls /certs/ai.local.pem /certs/ai.local-key.pem
+}
+
+n8n.ai.local {
+    reverse_proxy n8n:5678
+    tls /certs/ai.local.pem /certs/ai.local-key.pem
+}

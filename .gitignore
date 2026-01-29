@@ -1,15 +1,18 @@
-# Secrets and API Keys - NEVER COMMIT
+# =============================================================================
+# SECRETS - Single source of truth: secrets/ only. Never commit these.
+# .env is generated from secrets/ by scripts/generate-env-from-secrets.sh
+# =============================================================================
 secrets/*
 !secrets/.gitkeep
+.env
+.env.local
+.env.*.local
 *.key
 *.pem
 *.p12
 *.pfx
 *.crt
 *.cert
-*.env
-*.env.local
-*.env.*.local
 
 # SSL Certificates
 certs/*
@@ -20,6 +23,9 @@ docker/data/
 docker/volumes/
 *.log
 *.log.*
+
+# Cursor IDE
+.cursor/
 
 # IDE and editor files
 .vscode/

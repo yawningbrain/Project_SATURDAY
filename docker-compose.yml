@@ -1,0 +1,166 @@
+# Project SATURDAY - Local AI Network Platform
+# Stage 2b–2d: Ollama, Open WebUI, PostgreSQL, LiteLLM, Caddy (optional), n8n (optional)
+# Run from project root. Create .env (see .env.example and docs/secrets-setup.md).
+# For Caddy/HTTPS: generate certs with mkcert into certs/ and configure DNS for ai.local.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aistack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: aistack
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ai-backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aistack"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_KEEP_ALIVE=24h
+      - OLLAMA_NUM_PARALLEL=4
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ai-backend
+    # Optional: uncomment for NVIDIA GPU (requires nvidia-container-toolkit)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: litellm
+    restart: unless-stopped
+    command: --config /app/config.yaml --port 4000
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://aistack:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    volumes:
+      - ./config/litellm_config.yaml:/app/config.yaml:ro
+    networks:
+      - ai-backend
+      - ai-frontend
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      # Via Caddy :4001 so Bearer is injected (Open WebUI doesn't send it for GET /v1/models)
+      OPENAI_API_BASE_URL: http://caddy:4001/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
+      WEBUI_AUTH: "true"
+      WEBUI_SECRET_KEY_FILE: /run/secrets/webui_secret
+    ports:
+      - "8080:8080"
+    volumes:
+      - openwebui_data:/app/backend/data
+    networks:
+      - ai-backend
+      - ai-frontend
+    secrets:
+      - webui_secret
+    depends_on:
+      - ollama
+      - litellm
+      - caddy
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: n8n.ai.local
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://n8n.ai.local/
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: aistack
+      DB_POSTGRESDB_PASSWORD_FILE: /run/secrets/postgres_password
+      N8N_ENCRYPTION_KEY_FILE: /run/secrets/n8n_encryption_key
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - ai-backend
+      - ai-frontend
+    secrets:
+      - postgres_password
+      - n8n_encryption_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - ai-backend
+      - ai-frontend
+    depends_on:
+      - litellm
+      - n8n
+
+networks:
+  ai-backend:
+    driver: bridge
+  ai-frontend:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  ollama_data:
+  openwebui_data:
+  n8n_data:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  webui_secret:
+    file: ./secrets/webui_secret.txt
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  n8n_encryption_key:
+    file: ./secrets/n8n_encryption_key.txt
